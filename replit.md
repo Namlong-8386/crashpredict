@@ -1,24 +1,24 @@
 # Crash Predict Dashboard
 
-A Streamlit dashboard that scrapes duelbits.com's Crash game history (via Selenium/geckodriver) and uses two Keras/TensorFlow models (a dense "Crash CNN" and an LSTM "Crash RNN") to predict the next game's crash multiplier.
+A Streamlit dashboard that predicts the next crash multiplier for the Crash gambling game on duelbits.com. It uses two Keras/TensorFlow models (a dense "Crash CNN" and an LSTM "Crash RNN") trained on historical game data.
 
 ## Running on Replit
 
 - Runtime: Python 3.11
-- Dependencies: installed via pip (selenium, beautifulsoup4, pandas, scikit-learn, tensorflow, streamlit, streamlit-shadcn-ui, webdriver_manager, numpy, h5py)
+- Dependencies: installed via pip (selenium, beautifulsoup4, pandas, scikit-learn, tensorflow, streamlit, streamlit-shadcn-ui, webdriver_manager, h5py, numpy)
 - System deps: `firefox` and `geckodriver` (installed via Nix) for headless Selenium scraping
-- Workflow "Start application" runs:
-  `streamlit run ui.py --server.port 5000 --server.address 0.0.0.0 --server.headless true --server.enableCORS false --server.enableXsrfProtection false`
-- No secrets/environment variables are required to boot the app.
+- Streamlit configuration: `.streamlit/config.toml` sets port 5000, binds to 0.0.0.0, and disables CORS/XSRF protection so the Replit preview iframe can connect to the WebSocket backend
+- Workflow "Start application" runs: `streamlit run ui.py`
 
-## Known issue
+## How the app works
 
-`fetch.py` scrapes `https://ws.duelbits.com/games/crash/history` and expects a `<div id="json">` in the page source. As of this import, that page no longer returns data in that shape (the scrape returns no JSON), so the "Last Game Data" / prediction section can hang on "In progress..." or error out. This is a pre-existing limitation of the scraper against the live site, not a Replit environment issue — fixing it would require updating `fetch.py` to match duelbits' current page/API structure.
+1. `fetch.py` fetches the latest crash history from `https://ws.duelbits.com/games/crash/history`. Direct HTTP requests are blocked by Cloudflare, so it falls back to headless Firefox via Selenium. If live fetching fails, it falls back to the cached `data.json`.
+2. `hash_multiplier.py` adds a `hash_result` column to `data.csv` by verifying each game's server seed.
+3. `train.py` / `train_rnn.py` load saved models (`duelbit_crash.h5`, `ticket_prediction_model.h5`) when they are compatible with the current data; otherwise they retrain and save new models.
+4. `ui.py` provides the Streamlit interface. Click **Predict Next Event** to fetch the latest data and generate a prediction for the selected model.
 
-## Project structure
+## Known limitations
 
-- `ui.py` — Streamlit UI entry point
-- `fetch.py` — Selenium scraper for live game data
-- `hash_multiplier.py` — provably-fair hash verification helper
-- `train.py` / `train_rnn.py` / `train_lr.py` — model training/prediction logic
-- `*.h5`, `label_encoder.joblib` — pretrained model artifacts
+- The live scraper is slower than a direct API call because it must use headless Firefox to get past Cloudflare.
+- `data.json` is the fallback cache; if the site changes, the scraper may need to be updated again.
+- CORS and XSRF protection are disabled in `.streamlit/config.toml` to allow the Replit preview iframe to connect. This is only appropriate for the preview environment; do not publish this configuration as-is to a public production URL.

@@ -3,31 +3,39 @@ import streamlit_shadcn_ui as ui
 import pandas as pd
 import fetch
 import hash_multiplier
-import train
-import train_rnn
 
 
 def get_model_prediction_crashCNN():
 
     with st.spinner():
-        hash_multiplier.main()
-        prediction = train.predict_next_event()
-
-        st.title(prediction)
+        try:
+            import train
+            hash_multiplier.main()
+            prediction = train.predict_next_event()
+            st.title(prediction)
+        except Exception as e:
+            st.error(f"Crash CNN prediction failed: {e}")
 
 
 def get_model_prediction_crashRNN():
 
     with st.spinner():
-        prediction = train_rnn.predict_rnn()
-
-        st.title(prediction)
+        try:
+            import train_rnn
+            prediction = train_rnn.predict_rnn()
+            st.title(prediction)
+        except Exception as e:
+            st.error(f"Crash RNN prediction failed: {e}")
         
 
-def laod_game_data():
+def load_game_data():
 
     with st.spinner():
-        x = fetch.main()
+        try:
+            x, source = fetch.main(return_source=True)
+        except Exception as e:
+            st.error(f"Failed to load game data: {e}")
+            return
 
         payout = x.get("payout", " ")
         target = x.get("ticket", " ")
@@ -37,6 +45,7 @@ def laod_game_data():
         game_id = x.get("id", " ")
         endTime = x.get("endTime", " ")
 
+        st.caption(f"Data source: {source}")
 
         cols = st.columns(3)
         with cols[0]:
@@ -58,10 +67,10 @@ st.title("Crash Predictor")
 # st.subheader(f"Selected Model: {selected_model}")
 ui.badges(badge_list=[(f"{selected_model}", "destructive")])
 
-if ui.button("Predict Next Event", key="clk_btn"):
+if st.button("Predict Next Event", key="clk_btn"):
 
     st.subheader("Last Game Data")
-    laod_game_data()
+    load_game_data()
 
     st.subheader("Predicted Multiplier of Next Game")
     if selected_model == "Crash CNN":
@@ -72,13 +81,10 @@ if ui.button("Predict Next Event", key="clk_btn"):
     
 else:
     st.subheader("Last Game Data")
-    laod_game_data()
+    st.info("Click **Predict Next Event** to fetch the latest game data and run the prediction.")
 
     st.subheader("Predicted Multiplier of Next Game")
-    if selected_model == "Crash CNN":
-        get_model_prediction_crashCNN()
-    if selected_model == "Crash RNN":
-        get_model_prediction_crashRNN()
+    st.info("Click **Predict Next Event** to generate a prediction.")
 
 
     
